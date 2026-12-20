@@ -1,0 +1,14 @@
+[
+  { "id": "training", "name": "Training Grounds", "stats": { "STR": 4 }, "threshold": 6, "xp": 4, "weight": 3 },
+  { "id": "library", "name": "Library", "stats": { "INT": 6 }, "threshold": 7, "xp": 4, "weight": 3 },
+  { "id": "course", "name": "Proving Course", "stats": { "DEX": 4 }, "threshold": 6, "xp": 3, "weight": 3 },
+  { "id": "forge", "name": "Forge", "stats": { "CON": 2 }, "threshold": 12, "xp": 2, "weight": 2,
+    "ongoing": { "effect": "statAll", "params": { "stat": "AR", "amount": 1 }, "text": "Your Units have +1 AR." } },
+  { "id": "monastery", "name": "Monastery", "stats": { "WP": 4 }, "threshold": 6, "xp": 3, "weight": 2,
+    "ongoing": { "effect": "mentalWp", "params": { "amount": 2 }, "text": "+2 pooled WP in your Mental Battles." } },
+  { "id": "watchtower", "name": "Watchtower", "stats": { "INI": 6 }, "threshold": 8, "xp": 2, "weight": 2,
+    "ongoing": { "effect": "statAll", "params": { "stat": "DEX", "amount": 1 }, "text": "Your Units have +1 DEX." } },
+  { "id": "archive", "name": "Archive", "stats": { "INT": 4, "WP": 4 }, "threshold": 10, "xp": 2, "weight": 1,
+    "ongoing": { "effect": "draftRetention", "params": {}, "text": "Keep all 4 cards in Assembly (skip the final discard)." } },
+  { "id": "nexus", "name": "Nexus", "stats": { "CON": 2, "STR": 2, "DEX": 2, "WP": 2, "INT": 2, "INI": 2 }, "threshold": 40, "xp": 8, "weight": 1, "centralOnly": true }
+]

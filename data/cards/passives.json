@@ -1,0 +1,18 @@
+[
+  { "id": "wardrums", "name": "War Drums", "effect": "statAll", "params": { "stat": "STR", "amount": 1 }, "aiValue": 5,
+    "text": "Your Units have +1 STR." },
+  { "id": "scholars", "name": "Scholars' Guild", "effect": "statAll", "params": { "stat": "INT", "amount": 1, "minBase": 1 }, "aiValue": 5,
+    "text": "Your Units with INT 1 or more have +1 INT." },
+  { "id": "swiftboots", "name": "Swift Boots", "effect": "statAll", "params": { "stat": "DEX", "amount": 1 }, "aiValue": 6,
+    "text": "Your Units have +1 DEX." },
+  { "id": "irondiscipline", "name": "Iron Discipline", "effect": "statAll", "params": { "stat": "AR", "amount": 1 }, "aiValue": 5,
+    "text": "Your Units have +1 AR." },
+  { "id": "stoic", "name": "Stoic Order", "effect": "statAll", "params": { "stat": "WP", "amount": 1 }, "aiValue": 4,
+    "text": "Your Units have +1 WP." },
+  { "id": "mentorship", "name": "Mentorship", "effect": "contestXp", "params": { "amount": 1 }, "aiValue": 5,
+    "text": "When you win a Contest, each participating Unit gains +1 bonus XP." },
+  { "id": "vengeance", "name": "Vengeance", "effect": "vengeance", "params": { "amount": 1 }, "aiValue": 3,
+    "text": "When one of your Units is Banished, each of your other Units on the Field gains 1 XP." },
+  { "id": "secondwind", "name": "Second Wind", "effect": "secondWind", "params": {}, "aiValue": 4, "unique": true,
+    "text": "The first time each of your Units would lose its last die in a Mental Battle, it regains 1 die." }
+]

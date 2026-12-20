@@ -1,0 +1,12 @@
+{
+  "fieldPhases": 13,
+  "copiesPerCard": 3,
+  "bloodthirstyXp": 2,
+  "mastermindXp": 2,
+  "mirrorSpawnType": true,
+  "arena": { "width": 12, "height": 6, "ticksPerSecond": 30, "attackBase": 60, "meleeReach": 0.9, "reachPerRange": 1.0,
+             "moveSpeedBase": 0.05, "moveSpeedPerDex": 0.1, "maxTicks": 1800, "unitRadius": 0.3 },
+  "culmination": { "mentalEveryTicks": 20, "maxTicks": 3600 },
+  "mentalMaxRounds": 200,
+  "ai": { "mentalSamples": 40, "exhaustionCost": 6, "banishCost": 3, "denialWeight": 0.3, "spellThreshold": 1.5 }
+}

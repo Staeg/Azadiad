@@ -1,6 +1,7 @@
 import type { Card } from '../../data/schema';
 import { ABILITY_SHORT, ABILITY_TEXT } from '../../core/stats';
 import { StatRow } from './Icons';
+import { CardIcon } from './CardIcons';
 
 const WINDOW_LABEL = { preMovement: 'PRE-MOVEMENT', preBattle: 'PRE-BATTLE', preContest: 'PRE-CONTEST' } as const;
 
@@ -21,7 +22,7 @@ export function CardView({ card, selected, onClick, small, note }: { card: Card;
   return (
     <div class={`card card-${card.kind}${selected ? ' selected' : ''}${small ? ' small' : ''}${onClick ? ' clickable' : ''}`} onClick={onClick}>
       <div class="card-band">{card.kind.toUpperCase()}</div>
-      <div class="card-name">{card.name}</div>
+      <div class="card-head"><CardIcon card={card} size={38} /><div class="card-name">{card.name}</div></div>
       {card.kind === 'unit' && (
         <>
           <StatRow stats={card.stats} compact />
@@ -31,7 +32,7 @@ export function CardView({ card, selected, onClick, small, note }: { card: Card;
             <div class="card-text small">
               On Ascend:{' '}
               {[
-                ...card.ascend.removeAbilities.map((a) => `loses ${a}`),
+                ...card.ascend.removeAbilities.map((a) => `loses ${ABILITY_SHORT[a](0)}`),
                 ...card.ascend.addAbilities.map((a) => `gains ${ABILITY_SHORT[a.id](a.x)}`),
                 ...Object.entries(card.ascend.statMods).map(([k, v]) => `${v! > 0 ? '+' : ''}${v} ${k}`),
                 ...(card.ascend.scavenge ? ['draws a random card from the discard pile'] : []),

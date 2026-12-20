@@ -10,10 +10,12 @@ import { CardView } from '../components/CardView';
 import { MentalView } from '../components/MentalView';
 import { ctl, type UI } from '../controller';
 import { UnitIcon } from '../components/sprites';
+import { KindIcon } from '../components/CardIcons';
 import { HexMap } from '../map/HexMap';
 import { cancelTargeting, canOrder, clearOrders, contestPreviews, needsOrder, removeSpell, startCast } from '../ordersUI';
 import { PCOLOR } from '../theme';
-import { HexPopup, UnitPopup } from './Popups';
+import { Anchored, HexPopup, UnitPopup } from './Popups';
+import { ContestView } from '../components/ContestView';
 import { Rules } from './Rules';
 
 export function Tip({ tip, children, cls, side = 'below' }: { tip: ComponentChildren; children: ComponentChildren; cls?: string; side?: 'below' | 'right' | 'left' | 'above' }) {
@@ -69,17 +71,18 @@ function DraftModal({ ui }: { ui: UI }) {
   const hand = d.hands[0];
   const k = keepCount(d.round, d.retention[0]);
   const waiting = !!d.choices[0];
+  const sel = ui.draftSel.filter((iid) => hand.some((c) => c.iid === iid));
   const action = d.round < 4 ? `keep ${k}, pass ${4 - k} to the AI` : d.retention[0] ? 'keep all 4 (Archive: no discard)' : 'keep 3, discard 1 facedown';
   return (
     <div class="modal-back">
       <div class="modal draft">
         <div class="overlay-title">Assembly before Field phase {s.fieldPhase} — Round {d.round} of 4</div>
-        <div>Choose cards to <b>{action}</b>. You may swap out cards kept in earlier rounds. Kept cards take effect immediately: Units deploy at your HQ, Spells join your hand, Passives apply.</div>
+        <div>Choose cards to <b>{action}</b>.{d.round > 1 ? " Last round's keeps are pre-selected; you may swap them out." : ''} After round 4 your kept cards take effect: Units deploy at your HQ, Spells join your hand, Passives apply.</div>
         {waiting ? <div class="muted">Waiting for the AI…</div> : (
           <div class="hand">
             {hand.map((c) => (
-              <CardView key={c.iid} card={card(c.cardId)} selected={ui.draftSel.includes(c.iid)} onClick={() => ctl.toggleDraft(c.iid)}
-                note={d.passed[1].some((x) => x.iid === c.iid) ? 'Passed to you by the AI' : undefined} />
+              <CardView key={c.iid} card={card(c.cardId)} selected={sel.includes(c.iid)} onClick={() => ctl.toggleDraft(c.iid)}
+                note={d.passed[1].some((x) => x.iid === c.iid) ? 'Passed to you by the AI' : d.round > 1 ? 'Kept last round' : undefined} />
             ))}
           </div>
         )}
@@ -87,9 +90,9 @@ function DraftModal({ ui }: { ui: UI }) {
           <div class="small">You passed to the AI last round: {d.passed[0].map((c) => card(c.cardId).name).join(', ')}.</div>
         )}
         <div class="row">
-          <span class="small muted">{ui.draftSel.length} / {k} selected</span>
+          <span class="small muted">{sel.length} / {k} selected</span>
           <span class="grow" />
-          <button class="btn primary big" disabled={waiting || ui.draftSel.length !== k} onClick={() => ctl.confirmDraft()}>Confirm</button>
+          <button class="btn primary big" disabled={waiting || sel.length !== k} onClick={() => ctl.confirmDraft()}>Confirm</button>
         </div>
       </div>
     </div>
@@ -150,6 +153,7 @@ function SpellChip({ s, sid, ui }: { s: GameState; sid: string; ui: UI }) {
     <Tip side={sp.owner === 0 ? 'right' : 'left'} tip={<div><b>{d.name}</b> <span class="chip window">{d.window.replace('pre', 'Pre-')}</span><div>{d.text}</div>
       <div class="muted small">{d.uses ? `${d.uses} use${d.uses > 1 ? 's' : ''} per match` : `Cooldown ${d.cooldown}`}{mine && canOrder() ? (qi >= 0 ? ' · click to unqueue' : usable ? ' · click to cast' : '') : ''}</div></div>}>
       <div class={'spell-chip' + (ready ? '' : ' cd') + (qi >= 0 ? ' queued' : '') + (casting ? ' casting' : '') + (onClick ? ' clickable' : '')} onClick={onClick}>
+        <KindIcon kind="spell" id={sp.cardId} size={20} onDark={qi >= 0} />
         <span class="sc-name">{d.name}</span>
         <span class="sc-status">{qi >= 0 ? 'queued ✓' : casting ? 'pick target…' : status}</span>
       </div>
@@ -186,14 +190,17 @@ function SideCol({ s, p, ui }: { s: GameState; p: PlayerId; ui: UI }) {
         </div>
         <div class="col-sec">
           <div class="col-label">Passives</div>
-          {passives.map((pp) => (
-            <Tip key={pp.pid} side={side} tip={<div><b>{passiveCard(pp.cardId).name}</b><div>{passiveCard(pp.cardId).text}</div></div>}>
-              <div class="passive-chip">{passiveCard(pp.cardId).name}</div>
-            </Tip>
-          ))}
+          {[...new Set(passives.map((pp) => pp.cardId))].map((id) => {
+            const n = passives.filter((pp) => pp.cardId === id).length;
+            return (
+              <Tip key={id} side={side} tip={<div><b>{passiveCard(id).name}</b>{n > 1 ? ` ×${n} (effects stack)` : ''}<div>{passiveCard(id).text}</div></div>}>
+                <div class="passive-chip"><KindIcon kind="passive" id={id} size={20} /><span>{passiveCard(id).name}</span>{n > 1 && <span class="count">×{n}</span>}</div>
+              </Tip>
+            );
+          })}
           {held.map((o) => (
             <Tip key={o.id} side={side} tip={<div><b>{o.name}</b> (held Objective)<div>{o.ongoing!.text}</div></div>}>
-              <div class="passive-chip ongoing">⚑ {o.name}</div>
+              <div class="passive-chip ongoing"><KindIcon kind="ongoing" id={o.id} size={20} /><span>{o.name}</span></div>
             </Tip>
           ))}
           {!passives.length && !held.length && <span class="muted small">none</span>}
@@ -270,6 +277,11 @@ export function Game({ ui }: { ui: UI }) {
           )}
           {!ui.banner && ui.error && <div class="banner error-banner" onClick={() => ctl.set({ error: null })}>{ui.error}</div>}
           {ui.progress && <div class="progress">{ui.progress}</div>}
+          {o?.kind === 'contest' && (
+            <Anchored key={o.ev.oid} hex={o.ev.hex} wrap={wrap} closable={false} cls="contest-pop">
+              <ContestView ev={o.ev} onDone={() => ctl.closeOverlay()} />
+            </Anchored>
+          )}
           {ui.popup?.kind === 'hex' && <HexPopup ui={ui} hex={ui.popup.hex} wrap={wrap} />}
           {ui.popup?.kind === 'unit' && <UnitPopup ui={ui} uid={ui.popup.uid} wrap={wrap} />}
           <Log ui={ui} />
@@ -277,7 +289,7 @@ export function Game({ ui }: { ui: UI }) {
         <SideCol s={s} p={1} ui={ui} />
       </div>
       {ui.mode === 'human' && s.phase === 'assembly' && s.draft && !ui.playing && <DraftModal ui={ui} />}
-      {o && (
+      {o && o.kind !== 'contest' && (
         <div class="modal-back">
           {o.kind === 'physical' && <Arena rep={o.ev.physical!} title={`Physical Battle — ${o.ev.reason}`} onDone={() => ctl.closeOverlay()} />}
           {o.kind === 'mental' && <MentalView rep={o.ev.mental!} title={`Mental Battle — ${o.ev.reason}`} onDone={() => ctl.closeOverlay()} />}

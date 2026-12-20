@@ -180,7 +180,9 @@ button { font: inherit; }
 .col-sec .tip-host { display: flex; }
 .col-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; }
 .spell-chip, .passive-chip { flex: 1; border-radius: 7px; padding: 4px 8px; font-size: 12.5px; border: 1px solid; }
-.spell-chip { background: #efe6fb; border-color: #d4c2f0; display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
+.spell-chip { background: #efe6fb; border-color: #d4c2f0; display: flex; gap: 6px; align-items: center; }
+.spell-chip .sc-status { margin-left: auto; }
+.side1 .spell-chip .sc-status { margin-left: 0; margin-right: auto; }
 .side1 .spell-chip { flex-direction: row-reverse; }
 .spell-chip .sc-name { font-weight: 600; color: #3f2570; }
 .spell-chip .sc-status { font-size: 10.5px; color: #7a6a95; }
@@ -188,7 +190,8 @@ button { font: inherit; }
 .spell-chip.clickable { cursor: pointer; } .spell-chip.clickable:hover { background: #e3d5f8; border-color: var(--spell); }
 .spell-chip.queued { background: var(--spell); border-color: var(--spell); } .spell-chip.queued .sc-name, .spell-chip.queued .sc-status { color: #fff; }
 .spell-chip.casting { box-shadow: 0 0 0 2px var(--spell); animation: pulse 0.8s infinite alternate; }
-.passive-chip { background: #e2f3e2; border-color: #b9dfb9; color: #24572b; font-weight: 600; cursor: default; }
+.passive-chip { background: #e2f3e2; border-color: #b9dfb9; color: #24572b; font-weight: 600; cursor: default; display: flex; align-items: center; gap: 6px; }
+.side1 .passive-chip { flex-direction: row-reverse; }
 .passive-chip.ongoing { background: #fde9c8; border-color: #f0c98a; color: #7a4a0c; }
 
 /* ------------------------------------------------------------ map popups */
@@ -254,3 +257,39 @@ button { font: inherit; }
 .log-line.xp { color: #7a6a52; }
 .mside-unit .unit-icon { margin-right: 2px; }
 .scores { display: inline-flex; gap: 10px; white-space: nowrap; }
+
+.kind-icon { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; flex: none; color: #fff; }
+.kind-icon.k-spell { background: var(--spell); }
+.kind-icon.k-passive { background: var(--passive); }
+.kind-icon.k-ongoing { background: #d08a1e; }
+.kind-icon.on-dark { background: #fff; color: var(--spell); }
+.card-head { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+
+/* ------------------------------------------------------------ contest animation */
+.map-popup.contest-pop { width: 330px; z-index: 7; border: 2px solid #d4a000; }
+.contest-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 14px; }
+.contest-req { display: inline-flex; gap: 6px; }
+.contest-head .muted { margin-left: auto; }
+.contest-side { border-left: 4px solid; border-radius: 6px; padding: 5px 7px; margin: 6px 0; background: #faf6ec; transition: background 0.3s, opacity 0.3s; }
+.contest-side.win { background: #fff3c4; box-shadow: 0 0 0 2px #f5c518 inset; }
+.contest-side.lose { opacity: 0.6; }
+.cs-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.cs-name { font-weight: 800; font-size: 13px; }
+.cs-units { display: inline-flex; gap: 2px; }
+.cs-count { margin-left: auto; }
+.cs-dice { display: flex; flex-wrap: wrap; gap: 3px; min-height: 26px; }
+.cs-die { display: inline-flex; transition: transform 0.25s, opacity 0.25s; }
+.cs-die.rolling { animation: tumble 0.28s infinite alternate ease-in-out; }
+.cs-die.pooled { opacity: 0.35; transform: scale(0.8) translateY(4px); }
+@keyframes tumble { from { transform: translateY(-3px) rotate(-14deg); } to { transform: translateY(2px) rotate(12deg); } }
+.cs-meter { position: relative; height: 9px; background: #e9e1cf; border-radius: 5px; margin: 16px 0 2px; }
+.cs-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; }
+.cs-thr { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #2a2723; }
+.cs-thr span { position: absolute; top: -12px; left: -6px; font-size: 9px; font-weight: 800; }
+.cs-total { font-size: 13px; display: flex; align-items: baseline; gap: 2px; }
+.cs-total b { font-size: 17px; }
+.cs-mark { margin-left: auto; font-weight: 800; font-size: 12px; }
+.cs-mark.ok { color: #2b6b1f; } .cs-mark.no { color: #b3261e; }
+.contest-verdict { min-height: 20px; text-align: center; font-weight: 800; font-size: 14px; }
+.passive-chip .count { margin-left: auto; font-size: 11px; font-weight: 800; }
+.side1 .passive-chip .count { margin-left: 0; margin-right: auto; }

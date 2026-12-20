@@ -12,7 +12,8 @@ import { playerView } from '../core/view';
 
 export type Overlay =
   | { kind: 'physical' | 'mental'; ev: Extract<GameEvent, { t: 'battle' }> }
-  | { kind: 'culmination'; ev: Extract<GameEvent, { t: 'culmination' }> };
+  | { kind: 'culmination'; ev: Extract<GameEvent, { t: 'culmination' }> }
+  | { kind: 'contest'; ev: Extract<GameEvent, { t: 'contest' }> };
 
 export interface Targeting { sid: string; unit?: string }
 export interface LogLine { text: string; player?: PlayerId; kind?: string; phase: number }
@@ -159,16 +160,19 @@ class Controller {
   toggleDraft(iid: string) {
     const s = this.ui.state!;
     const k = keepCount(s.draft!.round, s.draft!.retention[0]);
-    let sel = this.ui.draftSel.includes(iid) ? this.ui.draftSel.filter((x) => x !== iid) : [...this.ui.draftSel, iid];
+    const inHand = (x: string) => s.draft!.hands[0].some((c) => c.iid === x);
+    let sel = this.ui.draftSel.filter(inHand).includes(iid) ? this.ui.draftSel.filter((x) => inHand(x) && x !== iid) : [...this.ui.draftSel.filter(inHand), iid];
     if (sel.length > k) sel = sel.slice(sel.length - k);
     this.set({ draftSel: sel });
   }
   async confirmDraft() {
     const s = this.ui.state!;
     const round = s.draft!.round;
-    const keep = this.ui.draftSel;
+    const keep = this.ui.draftSel.filter((x) => s.draft!.hands[0].some((c) => c.iid === x));
     this.set({ draftSel: [] });
     await this.apply({ type: 'draftPick', player: 0, keep });
+    // Carry this round's keeps forward as the next round's pre-selection.
+    if (this.ui.state?.draft) this.set({ draftSel: keep });
     const after = this.ui.state!;
     if (after.phase === 'orders' && round === 4) this.addLog({ text: `Field phase ${after.fieldPhase} — issue Orders.`, kind: 'phase', phase: after.fieldPhase });
     this.save();
@@ -192,7 +196,7 @@ class Controller {
   // ---------------------------------------------------------------- playback
   setSpeed(speed: number) { this.set({ speed }); }
   skipPlayback() { this.skipping = true; this.overlayDone?.(); }
-  closeOverlay() { this.overlayDone?.(); }
+  closeOverlay() { if (this.overlayDone) this.overlayDone(); else this.set({ overlay: null }); }
 
   private ms(base: number) { return this.skipping || this.ui.ffwd ? 0 : base / this.ui.speed; }
   private pause(base: number) { const ms = this.ms(base); return ms > 0 ? wait(ms) : Promise.resolve(); }
@@ -239,9 +243,9 @@ class Controller {
         case 'battle': {
           const head = `Battle at ${label(e.hex)}: ${e.kind === 'physical' ? 'Physical ⚔' : 'Mental ✦'} — ${e.reason}.`;
           const res = e.winner === null ? 'No winner.' : `${this.ui.names[e.winner]} win${e.winner === 0 && this.ui.mode === 'human' ? '' : 's'}.`;
-          this.addLog({ text: `${head} ${res}`, kind: 'battle', phase });
           this.set({ flashHex: e.hex });
           if (!this.skipping && !this.ui.ffwd) await this.showOverlay({ kind: e.kind, ev: e });
+          this.addLog({ text: `${head} ${res}`, kind: 'battle', phase });
           this.set({ flashHex: null });
           break;
         }
@@ -256,9 +260,9 @@ class Controller {
           const def = objDef(e.typeId);
           const parts = e.rolls.map((r) => `${this.ui.names[r.player]} ${r.sum}${r.sum >= r.threshold ? '✓' : '✗'} (need ${r.threshold})`);
           const text = `${def.name} ${label(e.hex)}: ${parts.join(' vs ')} → ${e.winner === null ? 'nobody claims it' : this.ui.names[e.winner] + ' claim' + (e.winner === 0 && this.ui.mode === 'human' ? '' : 's') + ` ${def.xp} XP`}.`;
+          this.set({ banner: null, flashHex: e.hex });
+          if (!this.skipping && !this.ui.ffwd) await this.showOverlay({ kind: 'contest', ev: e });
           this.addLog({ text, player: e.winner ?? undefined, kind: 'contest', phase });
-          this.set({ banner: { text, player: e.winner, hex: e.hex }, flashHex: e.hex });
-          await this.pause(1700);
           this.set({ flashHex: null });
           break;
         }

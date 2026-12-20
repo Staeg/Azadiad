@@ -197,7 +197,7 @@ function runContests(s: GameState, ev: GameEvent[]) {
       for (const u of mine) grantXp(s, u, passiveCard(pc.cardId).params.amount ?? 1, passiveCard(pc.cardId).name, ev);
     if (def.ongoing && s.ongoing[o.typeId] !== winner) {
       s.ongoing[o.typeId] = winner;
-      ev.push({ t: 'log', player: winner, text: `${PNAME[winner]} now hold${winner === 0 ? '' : 's'} ${def.name}: ${def.ongoing.text}` });
+      ev.push({ t: 'log', player: winner, text: `${PNAME[winner]} now hold${winner === 0 ? '' : 's'} ${def.name} (ongoing for its holder: ${def.ongoing.text})` });
     }
     completed.push(o.oid);
     checkAscensions(s, ev);

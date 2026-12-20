@@ -5,6 +5,7 @@ import { legalDestinations, projectMove } from '../../core/orders';
 import { objDef, spellCard, unitCard } from '../../core/stats';
 import type { UnitSnap } from '../../core/types';
 import { StatIconSvg } from '../components/Icons';
+import { SpellIconSvg } from '../components/CardIcons';
 import { discColor, SpriteG } from '../components/sprites';
 import { ctl, type UI } from '../controller';
 import { canOrder, clickHex, clickUnit, contestPreviews, dropUnit, needsOrder, targetHexes } from '../ordersUI';
@@ -84,26 +85,40 @@ function Token({ u, x, y, r, selected, ghost, alert, onPointerDown, onClick, tar
   );
 }
 
+const CH = 4.7; // approx. glyph width at the 8px label font
+/** Objective label: name above, "[icon]dN … ≥T" below, centred and scaled to stay inside the hex. */
 function ObjLabel({ typeId, x, y }: { typeId: string; x: number; y: number }) {
   const def = objDef(typeId);
   const entries = Object.entries(def.stats) as [Stat, number][];
   const many = entries.length > 2;
   const sides = [...new Set(entries.map(([, v]) => v))];
-  const w = many ? 30 : entries.length * 18;
+  const thr = `≥${def.threshold}`;
+  // Lay out items left→right with measured widths, then centre the row.
+  const items: { w: number; el: (x0: number) => preact.JSX.Element }[] = [];
+  if (many) {
+    const t = `all d${sides.join('/')}`;
+    items.push({ w: t.length * CH, el: (x0) => <text class="obj-glyph" x={x0} y={2.6}>{t}</text> });
+  } else {
+    for (const [st, v] of entries) {
+      const t = `d${v}`;
+      items.push({ w: 9 + t.length * CH, el: (x0) => (
+        <g key={st}><StatIconSvg stat={st} x={x0 + 4.2} y={-0.2} size={8.5} /><text class="obj-glyph" x={x0 + 9} y={2.6}>{t}</text></g>
+      ) });
+    }
+  }
+  items.push({ w: thr.length * CH + 1, el: (x0) => <text class="obj-thr" x={x0} y={2.6}>{thr}</text> });
+  const gap = 3;
+  const total = items.reduce((a, it) => a + it.w, 0) + gap * (items.length - 1);
+  const maxW = SIZE * 1.45; // usable width at this height inside a pointy-top hex
+  const k = Math.min(1, maxW / total);
+  let cx = -total / 2;
+  const nodes = items.map((it) => { const n = it.el(cx); cx += it.w + gap; return n; });
+  const name = def.name.split(' ')[0];
+  const nk = Math.min(1, maxW / (name.length * 4.4));
   return (
     <g>
-      <text class="obj-name" x={x} y={y - SIZE * 0.52}>{def.name.split(' ')[0]}</text>
-      <g transform={`translate(${x},${y + SIZE * 0.6})`}>
-        {many ? (
-          <text class="obj-glyph" x={-w / 2 + 2} y={2.6} text-anchor="start">all d{sides.join('/')}</text>
-        ) : entries.map(([st, v], i) => (
-          <g key={st} transform={`translate(${-w / 2 + i * 18 + 4},0)`}>
-            <StatIconSvg stat={st} x={0} y={-0.2} size={8.5} />
-            <text class="obj-glyph" x={4.5} y={2.6} text-anchor="start">d{v}</text>
-          </g>
-        ))}
-        <text class="obj-thr" x={w / 2 + 3} y={2.6} text-anchor="start">≥{def.threshold}</text>
-      </g>
+      <text class="obj-name" x={x} y={y - SIZE * 0.42} transform={nk < 1 ? `translate(${x * (1 - nk)},0) scale(${nk},1)` : undefined}>{name}</text>
+      <g transform={`translate(${x},${y + SIZE * 0.5}) scale(${k})`}>{nodes}</g>
     </g>
   );
 }
@@ -241,7 +256,7 @@ export function HexMap({ ui }: { ui: UI }) {
         return (
           <g key={o.oid} class="objective" pointer-events="none">
             <ObjLabel typeId={o.typeId} x={x} y={y} />
-            {def.ongoing && <circle cx={x + SIZE * 0.62} cy={y - SIZE * 0.36} r="3.6" fill={holder === undefined ? '#fff' : PCOLOR[holder]} stroke="#333" stroke-width="0.7" />}
+            {def.ongoing && <circle cx={x} cy={y - SIZE * 0.72} r="3.4" fill={holder === undefined ? '#fff' : PCOLOR[holder]} stroke="#333" stroke-width="0.7" />}
           </g>
         );
       })}
@@ -271,8 +286,9 @@ export function HexMap({ ui }: { ui: UI }) {
           const h = c.hex ?? s.units.find((u) => u.uid === c.unit)?.pos;
           if (!h) return null;
           const { x, y } = center(h);
-          const def = spellCard(s.spells.find((x) => x.sid === c.sid)!.cardId);
-          return <text key={'sp' + i} class="spell-mark" x={x + SIZE * 0.45} y={y + SIZE * 0.1} pointer-events="none"><title>{def.name}</title>✧</text>;
+          const cardId = s.spells.find((x) => x.sid === c.sid)!.cardId;
+          const n = ui.orders.spells.slice(0, i).filter((o) => (o.hex ?? s.units.find((u) => u.uid === o.unit)?.pos) === h).length;
+          return <g key={'sp' + i}><title>{spellCard(cardId).name}</title><SpellIconSvg id={cardId} x={x + SIZE * 0.6} y={y - SIZE * 0.05 + n * 11} size={9} /></g>;
         })}
       {[...byHex.entries()].map(([h, arr]) => {
         const { x, y } = center(h);

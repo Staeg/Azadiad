@@ -14,7 +14,7 @@ import { canOrder, clickUnit, contestPreviews, eligibleTargetUnit, holdPosition,
 import { PCOLOR } from '../theme';
 
 /** Positions its children beside a hex, flipping/clamping to stay inside the map area. */
-function Anchored({ hex, children, wrap }: { hex: HexKey; children: ComponentChildren; wrap: HTMLElement | null }) {
+export function Anchored({ hex, children, wrap, closable = true, cls = '' }: { hex: HexKey; children: ComponentChildren; wrap: HTMLElement | null; closable?: boolean; cls?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [, bump] = useState(0);
@@ -32,8 +32,8 @@ function Anchored({ hex, children, wrap }: { hex: HexKey; children: ComponentChi
     if (!pos || Math.abs(pos.left - left) > 0.5 || Math.abs(pos.top - top) > 0.5) setPos({ left, top });
   });
   return (
-    <div ref={ref} class="map-popup" style={{ left: `${pos?.left ?? -9999}px`, top: `${pos?.top ?? 0}px`, visibility: pos ? 'visible' : 'hidden' }} onPointerDown={(e) => e.stopPropagation()}>
-      <button class="popup-x" title="Close" onClick={() => ctl.set({ popup: null, selectedHex: null })}><X size={14} /></button>
+    <div ref={ref} class={'map-popup ' + cls} style={{ left: `${pos?.left ?? -9999}px`, top: `${pos?.top ?? 0}px`, visibility: pos ? 'visible' : 'hidden' }} onPointerDown={(e) => e.stopPropagation()}>
+      {closable && <button class="popup-x" title="Close" onClick={() => ctl.set({ popup: null, selectedHex: null })}><X size={14} /></button>}
       {children}
     </div>
   );

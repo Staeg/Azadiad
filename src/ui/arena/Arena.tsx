@@ -3,7 +3,8 @@ import { tuning } from '../../core/stats';
 import type { MatchResult, MentalReplay, PhysicalReplay } from '../../core/types';
 import { MentalRoundView, MentalSides } from '../components/MentalView';
 import { ctl } from '../controller';
-import { monogram, PCOLOR } from '../map/HexMap';
+import { spriteImage } from '../components/sprites';
+import { PCOLOR } from '../theme';
 
 const SCALE = 60;
 
@@ -37,6 +38,12 @@ export function Arena({ rep, mental, title, result, onDone }: { rep: PhysicalRep
     draw(ctx, rep, t, W, H);
   }, [t]);
 
+  useEffect(() => {
+    if (!done || ctl.ui.mode !== 'spectate') return;
+    const h = setTimeout(onDone, (result ? 5000 : 2200) / ctl.ui.speed);
+    return () => clearTimeout(h);
+  }, [done]);
+
   const skip = () => { tRef.current = rep.ticks; setT(rep.ticks); };
 
   // Culmination: latest Mental round fired by now
@@ -66,7 +73,7 @@ export function Arena({ rep, mental, title, result, onDone }: { rep: PhysicalRep
       <div class="row">
         <span class="small muted">tick {Math.floor(t)} / {rep.ticks}</span>
         <span class="grow" />
-        {[1, 2, 4, 8].map((s) => <button key={s} class={'btn tiny' + (ctl.ui.speed === s ? ' primary' : '')} onClick={() => ctl.setSpeed(s)}>{s}×</button>)}
+        {[0.5, 1, 2, 4, 8].map((s) => <button key={s} class={'btn tiny' + (ctl.ui.speed === s ? ' primary' : '')} onClick={() => ctl.setSpeed(s)}>{s === 0.5 ? '½' : s}×</button>)}
         {!done && <button class="btn" onClick={skip}>Skip to end</button>}
         <button class={'btn' + (done ? ' primary' : '')} onClick={onDone}>{done ? 'Continue' : 'Close'}</button>
       </div>
@@ -122,17 +129,15 @@ function draw(ctx: CanvasRenderingContext2D, rep: PhysicalReplay, t: number, W: 
     const hp = a.u[i][2];
     const deadNow = hp <= 0;
     ctx.globalAlpha = deadNow ? 0.3 : 1;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = exhausted.has(c.uid) ? '#9a9a9a' : PCOLOR[c.side];
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#fff';
-    ctx.stroke();
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 11px sans-serif';
+    const img = spriteImage(c.cardId, exhausted.has(c.uid) ? '#9a9a9a' : PCOLOR[c.side]);
+    if (img.complete && img.naturalWidth) ctx.drawImage(img, x - r * 1.06, y - r * 1.06, r * 2.12, r * 2.12);
+    else {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = exhausted.has(c.uid) ? '#9a9a9a' : PCOLOR[c.side];
+      ctx.fill();
+    }
     ctx.textAlign = 'center';
-    ctx.fillText(monogram(c.cardId), x, y + 4);
     if (deadNow) {
       ctx.strokeStyle = '#a00'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(x - r * 0.7, y - r * 0.7); ctx.lineTo(x + r * 0.7, y + r * 0.7); ctx.moveTo(x + r * 0.7, y - r * 0.7); ctx.lineTo(x - r * 0.7, y + r * 0.7); ctx.stroke();

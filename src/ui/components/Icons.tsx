@@ -39,3 +39,18 @@ export function StatRow({ stats, base, compact, only }: { stats: Stats; base?: S
     </span>
   );
 }
+
+/** A stat icon drawn inside an <svg> (map labels). */
+export function StatIconSvg({ stat, x, y, size = 9, color = '#6b5a2e' }: { stat: Stat; x: number; y: number; size?: number; color?: string }) {
+  const { Icon } = STAT_INFO[stat];
+  return <Icon x={x - size / 2} y={y - size / 2} width={size} height={size} size={size} color={color} strokeWidth={2.6} />;
+}
+
+/** Inline "icon + amount" for modifier text, e.g. +1 [shield]. */
+export function StatAmt({ stat, amount, signed }: { stat: Stat; amount: number; signed?: boolean }) {
+  return (
+    <span class="stat-amt" title={STAT_INFO[stat].name}>
+      {signed && amount > 0 ? '+' : ''}{amount}<StatIcon stat={stat} size={12} />
+    </span>
+  );
+}

@@ -16,7 +16,7 @@ function Title() {
       <div class="title-box">
         <button class="btn primary big" onClick={() => ctl.newGame(seed)}>New match vs AI</button>
         {ctl.hasSave() && <button class="btn big" onClick={() => ctl.continueGame()}>Continue saved match</button>}
-        <button class="btn big" onClick={() => ctl.spectate(seed)}>Watch AI vs AI (fast-forward to Culmination)</button>
+        <button class="btn big" onClick={() => ctl.spectate(seed)}>Watch AI vs AI</button>
         <button class="btn" onClick={() => setRules(true)}>How to play</button>
         <label class="small">Seed (optional, reproduces a match): <input value={seed} onInput={(e) => setSeed((e.target as HTMLInputElement).value)} placeholder="random" /></label>
       </div>

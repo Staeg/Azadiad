@@ -1,15 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { Combatant, MentalReplay, MentalRound, PlayerId } from '../../core/types';
+import type { MentalReplay, MentalRound, PlayerId } from '../../core/types';
 import { ctl } from '../controller';
-import { monogram } from '../map/HexMap';
-
-const HUE = [178, 24];
-export function unitShade(rep: { combatants: Combatant[] }, uid: string) {
-  const c = rep.combatants.find((x) => x.uid === uid);
-  if (!c) return '#888';
-  const idx = rep.combatants.filter((x) => x.side === c.side).findIndex((x) => x.uid === uid);
-  return `hsl(${HUE[c.side]}, ${55 + (idx % 3) * 12}%, ${30 + ((idx * 11) % 30)}%)`;
-}
+import { UnitIcon } from './sprites';
+import { Brain, Dices } from 'lucide-preact';
+import { PCOLOR } from '../theme';
 
 /** Which hits were soaked by WP and which removed a die, per pair. */
 function pairFates(r: MentalRound, wpBefore: [number, number]) {
@@ -25,32 +19,60 @@ function pairFates(r: MentalRound, wpBefore: [number, number]) {
   });
 }
 
+const PIPS: Record<number, [number, number][]> = {
+  1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+  5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
+};
+/** A d6 face with pips. */
+export function DieFace({ value, color, size = 26 }: { value: number; color: string; size?: number }) {
+  const pips = PIPS[value];
+  return (
+    <svg width={size} height={size} viewBox="-12 -12 24 24" class="die-face">
+      <rect x="-11" y="-11" width="22" height="22" rx="4.5" fill={color} stroke="#0004" stroke-width="1" />
+      <rect x="-11" y="-11" width="22" height="22" rx="4.5" fill="url(#die-shine)" />
+      {pips ? pips.map(([x, y], i) => <circle key={i} cx={x * 5.6} cy={y * 5.6} r="2.2" fill="#fff" />) : <text y="4" text-anchor="middle" font-size="11" fill="#fff" font-weight="800">{value}</text>}
+    </svg>
+  );
+}
+
 export function MentalRoundView({ rep, idx }: { rep: MentalReplay; idx: number }) {
   const r = rep.rounds[idx];
   if (!r) return null;
   const wpBefore = (idx === 0 ? rep.startWp : rep.rounds[idx - 1].wpAfter) as [number, number];
   const fates = pairFates(r, wpBefore);
   const n = Math.max(r.rolls[0].length, r.rolls[1].length);
+  const name = (uid: string) => rep.combatants.find((c) => c.uid === uid)?.name ?? '?';
+  const cell = (side: 0 | 1, i: number) => {
+    const d = r.rolls[side][i];
+    if (!d) return <div class="die empty" />;
+    const fate = i < fates.length ? fates[i][side] : 'unpaired';
+    const won = r.pairs[i] && r.pairs[i].winner === side;
+    const what = fate === 'lost' ? ' — lost the pair: die removed' : fate === 'wp' ? ' — lost the pair: hit absorbed by WP' : fate === 'unpaired' ? ' — unpaired (no effect)' : won ? ' — won the pair' : ' — tie';
+    return (
+      <div class={`die ${fate ?? ''} ${won ? 'won' : ''}`} title={`${name(d.uid)} rolled ${d.value}${what}`}>
+        <DieFace value={d.value} color={PCOLOR[side]} />
+        {fate === 'lost' && <span class="x">✕</span>}
+        {fate === 'wp' && <span class="wpmark"><Brain size={10} strokeWidth={2.6} /></span>}
+      </div>
+    );
+  };
   return (
-    <div class="dice-grid" style={{ gridTemplateColumns: `repeat(${n}, 30px)` }}>
-      {[0, 1].map((side) =>
-        Array.from({ length: n }).map((_, i) => {
-          const d = r.rolls[side][i];
-          if (!d) return <div key={side + '-' + i} class="die empty" />;
-          const fate = i < fates.length ? fates[i][side] : 'unpaired';
-          const pair = r.pairs[i];
-          const won = pair && pair.winner === side;
-          return (
-            <div key={side + '-' + i} class={`die ${fate ?? ''} ${won ? 'won' : ''}`} style={{ background: unitShade(rep, d.uid) }}
-              title={`${rep.combatants.find((c) => c.uid === d.uid)?.name}: rolled ${d.value}${fate === 'lost' ? ' — die removed' : fate === 'wp' ? ' — hit absorbed by WP' : fate === 'unpaired' ? ' — unpaired (no effect)' : ''}`}>
-              <span class="pip">{d.value}</span>
-              <span class="who">{monogram(rep.combatants.find((c) => c.uid === d.uid)!.cardId)}</span>
-              {fate === 'lost' && <span class="x">✕</span>}
-              {fate === 'wp' && <span class="wpmark">◈</span>}
-            </div>
-          );
-        }),
-      )}
+    <div class="dice-col">
+      <svg width="0" height="0" style={{ position: 'absolute' }}>
+        <defs><linearGradient id="die-shine" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35" /><stop offset=".6" stop-color="#fff" stop-opacity="0" /></linearGradient></defs>
+      </svg>
+      <div class="dice-pair head"><span style={{ color: PCOLOR[0] }}>{ctl.ui.names[0]}</span><span /><span style={{ color: PCOLOR[1] }}>{ctl.ui.names[1]}</span></div>
+      {Array.from({ length: n }).map((_, i) => {
+        const pair = r.pairs[i];
+        const mark = !pair ? '' : pair.winner === 0 ? '›' : pair.winner === 1 ? '‹' : '=';
+        return (
+          <div class="dice-pair" key={i}>
+            {cell(0, i)}
+            <span class="pair-mark">{mark}</span>
+            {cell(1, i)}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -74,12 +96,12 @@ export function MentalSides({ rep, idx, dead }: { rep: MentalReplay; idx: number
       {[0, 1].map((side) => (
         <div class={`mside side${side}`} key={side}>
           <div class="mside-head">
-            <b>{ctl.ui.names[side]}</b> <span title="Pooled Willpower: absorbs hits before dice are lost">◈ WP {wp[side]}</span>{' '}
-            <span title="Dice left in pool">⚄ {r ? r.diceLeft[side] : rep.startDice[side]}</span>
+            <b>{ctl.ui.names[side]}</b> <span class="mstat" title="Pooled Willpower: absorbs hits before dice are lost"><Brain size={13} /> {wp[side]}</span>{' '}
+            <span class="mstat" title="Dice left in pool"><Dices size={13} /> {r ? r.diceLeft[side] : rep.startDice[side]}</span>
           </div>
           {rep.combatants.filter((c) => c.side === side).map((c) => (
             <div key={c.uid} class={'mside-unit' + (exhausted.has(c.uid) ? ' exhausted' : '') + (dead?.has(c.uid) ? ' dead' : '')}>
-              <span class="swatch" style={{ background: unitShade(rep, c.uid) }} /> {c.name}{' '}
+              <UnitIcon cardId={c.cardId} owner={c.side} exhausted={exhausted.has(c.uid)} size={18} /> {c.name}{' '}
               <span class="muted small">{dead?.has(c.uid) ? 'fallen' : `${counts.get(c.uid) ?? 0} dice`}</span>
               {exhausted.has(c.uid) && <span class="stamp">EXHAUSTED</span>}
             </div>
@@ -100,13 +122,18 @@ export function MentalView({ rep, title, onDone }: { rep: MentalReplay; title: s
     const h = setTimeout(() => setIdx((i) => i + 1), (idx < 0 ? 1200 : 1500) / speed);
     return () => clearTimeout(h);
   }, [idx, speed, end]);
+  useEffect(() => {
+    if (!end || ctl.ui.mode !== 'spectate') return;
+    const h = setTimeout(onDone, 2200 / speed);
+    return () => clearTimeout(h);
+  }, [end]);
   const loser = rep.loser;
   return (
     <div class="overlay-card mental">
       <div class="overlay-title">{title}</div>
       <div class="small muted">
-        Each side rolls its pooled d6s (one per INT), sorted high→low and compared in pairs. The lower die of each pair is a hit: WP absorbs hits first, then
-        that die is removed. Ties hit both. A Unit with no dice left is <b>Exhausted</b>.
+        Each side rolls one d6 per INT, sorted high→low and paired. The lower die of each pair is a hit: WP absorbs hits first, then
+        that die is removed. Ties hit both. A Unit with no dice left is <b>Exhausted</b>. Hover a die to see whose it is.
       </div>
       {rep.intimidated.length > 0 && (
         <div class="small">Intimidate: {rep.intimidated.map((x) => `${rep.combatants.find((c) => c.uid === x.uid)?.name} −${x.amount} INT`).join(', ')}</div>

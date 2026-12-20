@@ -41,6 +41,13 @@ export interface UI {
   progress: string | null;
   showRules: boolean;
   names: [string, string];
+  /** Popup next to a hex: hex summary, or a Unit's full sheet. */
+  popup: { kind: 'hex'; hex: HexKey } | { kind: 'unit'; uid: string } | null;
+  /** Units explicitly ordered to hold position this phase. */
+  holds: string[];
+  logOpen: boolean;
+  /** Spectate: skip playback until the Culmination. */
+  ffwd: boolean;
 }
 
 const SAVE_KEY = 'azadiad-save-v1';
@@ -51,7 +58,7 @@ class Controller {
     screen: 'title', mode: 'human', state: null, display: null, moveAnim: null, step: null, overlay: null, banner: null,
     flashHex: null, log: [], thinking: false, playing: false, speed: 1, orders: { moves: {}, spells: [] },
     selectedHex: null, selectedUnit: null, targeting: null, error: null, draftSel: [], progress: null, showRules: false,
-    names: ['You', 'AI'],
+    names: ['You', 'AI'], popup: null, holds: [], logOpen: false, ffwd: false,
   };
   private subs = new Set<() => void>();
   private overlayDone: (() => void) | null = null;
@@ -93,41 +100,38 @@ class Controller {
   private resetUI(): Partial<UI> {
     return { display: null, moveAnim: null, step: null, overlay: null, banner: null, flashHex: null, log: [], thinking: false,
       playing: false, orders: { moves: {}, spells: [] }, selectedHex: null, selectedUnit: null, targeting: null, error: null,
-      draftSel: [], progress: null };
+      draftSel: [], progress: null, popup: null, holds: [], logOpen: false, ffwd: false };
   }
 
-  /** Watch AI vs AI: simulate every phase headlessly, then play the Culmination. */
+  /** Watch AI vs AI: every phase is played back like a normal match. */
   async spectate(seed?: string) {
     seed = seed?.trim() || Math.random().toString(36).slice(2, 8);
-    let s = newMatch(seed);
-    this.set({ ...this.resetUI(), screen: 'game', mode: 'spectate', state: s, names: ['Teal', 'Orange'],
-      log: [{ text: `AI vs AI (seed "${seed}"): simulating 13 Field phases…`, phase: 1 }] });
+    const s0 = newMatch(seed);
+    const run = ++this.spectateRun;
+    this.set({ ...this.resetUI(), screen: 'game', mode: 'spectate', state: s0, names: ['Teal', 'Orange'],
+      log: [{ text: `AI vs AI (seed "${seed}").`, phase: 1 }] });
     this.skipping = false;
-    let culm: GameEvent[] = [];
-    const stats = { battles: 0, contests: 0, ascended: [0, 0] };
-    while (s.phase !== 'over') {
-      if (this.ui.screen !== 'game' || this.ui.mode !== 'spectate') return;
+    const live = () => this.ui.screen === 'game' && this.ui.mode === 'spectate' && this.spectateRun === run;
+    while (live() && this.ui.state!.phase !== 'over') {
+      let acted = false;
       for (const p of [0, 1] as PlayerId[]) {
+        const s = this.ui.state!;
         const a = decide(playerView(s, p), p);
         if (!a) continue;
-        const before = s;
-        const r = applyAction(s, a);
-        s = r.state;
-        for (const e of r.events) {
-          if (e.t === 'battle') stats.battles++;
-          if (e.t === 'contest' && e.winner !== null) stats.contests++;
-          if (e.t === 'ascend') stats.ascended[r.state.units.find((u) => u.uid === e.uid)!.owner]++;
-        }
-        if (r.events.some((e) => e.t === 'culmination')) { culm = r.events; this.set({ display: snapshot(before) }); }
-        if (s.phase === 'over') break;
+        acted = true;
+        await this.apply(a);
+        if (!live()) return;
+        if ((this.ui.state!.phase as string) === 'over') break;
       }
-      this.set({ state: s, progress: s.phase === 'over' ? null : `Simulating Field phase ${Math.min(s.fieldPhase, tuning().fieldPhases)} / ${tuning().fieldPhases}…` });
-      await wait(0);
+      if (!acted) break;
+      const s = this.ui.state!;
+      this.set({ progress: this.ui.ffwd && s.phase !== 'over' ? `Fast-forwarding: Field phase ${Math.min(s.fieldPhase, tuning().fieldPhases)} / ${tuning().fieldPhases}…` : null });
+      await this.pause(s.phase === 'orders' ? 700 : 250);
     }
-    this.addLog({ text: `Simulation done: ${stats.battles} battles, ${stats.contests} contests won. Ascended — Teal ${stats.ascended[0]}, Orange ${stats.ascended[1]}.`, phase: 13 });
-    this.set({ progress: null, display: null });
-    await this.play(culm.filter((e) => e.t === 'culmination'), s);
+    this.set({ progress: null });
   }
+  private spectateRun = 0;
+  fastForward() { this.set({ ffwd: true }); this.skipPlayback(); }
 
   // ----------------------------------------------------------------- actions
   private async apply(a: Parameters<typeof applyAction>[1]) {
@@ -179,7 +183,7 @@ class Controller {
     const err = validateOrders(this.ui.state!, 0, this.ui.orders);
     if (err) { this.set({ error: err }); return; }
     const o = this.ui.orders;
-    this.set({ orders: { moves: {}, spells: [] }, selectedUnit: null, targeting: null, error: null });
+    this.set({ orders: { moves: {}, spells: [] }, holds: [], selectedUnit: null, targeting: null, error: null, popup: null });
     await this.apply({ type: 'submitOrders', player: 0, orders: o });
     this.save();
     await this.aiTurn();
@@ -190,7 +194,8 @@ class Controller {
   skipPlayback() { this.skipping = true; this.overlayDone?.(); }
   closeOverlay() { this.overlayDone?.(); }
 
-  private ms(base: number) { return this.skipping ? 0 : base / this.ui.speed; }
+  private ms(base: number) { return this.skipping || this.ui.ffwd ? 0 : base / this.ui.speed; }
+  private pause(base: number) { const ms = this.ms(base); return ms > 0 ? wait(ms) : Promise.resolve(); }
 
   private addLog(l: LogLine) {
     if (this.ui.mode === 'spectate') l = { ...l, text: spectateText(l.text) };
@@ -204,12 +209,12 @@ class Controller {
     const phase = before.fieldPhase;
     const resolving = events.some((e) => e.t === 'step' || e.t === 'culmination');
     this.skipping = false;
-    if (resolving) this.set({ playing: true, display: snapshot(before) });
+    if (resolving) this.set({ playing: true, display: snapshot(before), popup: null });
     for (const e of events) {
       switch (e.t) {
         case 'step':
           this.set({ step: { n: e.n, name: e.name }, banner: null });
-          await wait(this.ms(350));
+          await this.pause(700);
           break;
         case 'log':
           this.addLog({ text: e.text, player: e.player, phase });
@@ -217,12 +222,12 @@ class Controller {
         case 'spell':
           this.addLog({ text: e.text, player: e.player, kind: 'spell', phase });
           this.set({ banner: { text: e.text, player: e.player }, flashHex: e.hex ?? null });
-          await wait(this.ms(900));
+          await this.pause(1400);
           this.set({ flashHex: null });
           break;
         case 'move':
           if (e.moves.length) {
-            const dur = this.ms(800);
+            const dur = this.ms(1100);
             this.set({ moveAnim: { moves: e.moves, start: performance.now(), dur } });
             await wait(dur);
             this.set({ moveAnim: null });
@@ -236,7 +241,7 @@ class Controller {
           const res = e.winner === null ? 'No winner.' : `${this.ui.names[e.winner]} win${e.winner === 0 && this.ui.mode === 'human' ? '' : 's'}.`;
           this.addLog({ text: `${head} ${res}`, kind: 'battle', phase });
           this.set({ flashHex: e.hex });
-          if (!this.skipping) await this.showOverlay({ kind: e.kind, ev: e });
+          if (!this.skipping && !this.ui.ffwd) await this.showOverlay({ kind: e.kind, ev: e });
           this.set({ flashHex: null });
           break;
         }
@@ -245,7 +250,7 @@ class Controller {
         case 'xp': this.addLog({ text: `${name(e.uid)} +${e.amount} XP (${e.reason}).`, player: ownerOf(e.uid), kind: 'xp', phase }); break;
         case 'ascend':
           this.addLog({ text: `★ ${name(e.uid)} Ascends to the Culmination pool${e.text ? ' — ' + e.text : ''}.`, player: ownerOf(e.uid), kind: 'ascend', phase });
-          await wait(this.ms(300));
+          await this.pause(600);
           break;
         case 'contest': {
           const def = objDef(e.typeId);
@@ -253,7 +258,7 @@ class Controller {
           const text = `${def.name} ${label(e.hex)}: ${parts.join(' vs ')} → ${e.winner === null ? 'nobody claims it' : this.ui.names[e.winner] + ' claim' + (e.winner === 0 && this.ui.mode === 'human' ? '' : 's') + ` ${def.xp} XP`}.`;
           this.addLog({ text, player: e.winner ?? undefined, kind: 'contest', phase });
           this.set({ banner: { text, player: e.winner, hex: e.hex }, flashHex: e.hex });
-          await wait(this.ms(1100));
+          await this.pause(1700);
           this.set({ flashHex: null });
           break;
         }
@@ -265,6 +270,7 @@ class Controller {
         case 'culmination':
           this.addLog({ text: '— CULMINATION — every Ascended Unit enters the final battle.', kind: 'phase', phase: 13 });
           this.skipping = false;
+          this.set({ ffwd: false, progress: null, banner: null, step: null, flashHex: null });
           if (e.physical.combatants.length) await this.showOverlay({ kind: 'culmination', ev: e });
           this.addLog({ text: e.result.reason, kind: 'phase', phase: 13 });
           break;

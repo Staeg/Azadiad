@@ -25,3 +25,13 @@ export function toPixel(h: Hex, size: number) {
 }
 /** Human-friendly label, e.g. for logs. */
 export function label(k: HexKey): string { const h = parse(k); return `(${h.q},${h.r})`; }
+/** Inverse of toPixel, rounded to the nearest hex. */
+export function fromPixel(x: number, y: number, size: number): HexKey {
+  const q = ((Math.sqrt(3) / 3) * x - y / 3) / size;
+  const r = ((2 / 3) * y) / size;
+  let rx = Math.round(q), rz = Math.round(r), ry = Math.round(-q - r);
+  const dx = Math.abs(rx - q), dz = Math.abs(rz - r), dy = Math.abs(ry + q + r);
+  if (dx > dy && dx > dz) rx = -ry - rz;
+  else if (dy <= dz) rz = -rx - ry;
+  return key({ q: rx || 0, r: rz || 0 });
+}

@@ -267,7 +267,7 @@ class Controller {
           break;
         }
         case 'spawn':
-          this.addLog({ text: `New Objective: ${objDef(e.obj.typeId).name} at ${label(e.obj.pos)}${e.mirrored ? ' (mirrors the previous spawn)' : ''}.`, kind: 'spawn', phase });
+          this.addLog({ text: `New Objective: ${objDef(e.obj.typeId).name} at ${label(e.obj.pos)}${e.mirrored ? ' (mirrored position)' : ''}.`, kind: 'spawn', phase });
           break;
         case 'deploy': this.addLog({ text: `${name(e.uid)} deploys at HQ.`, player: ownerOf(e.uid), phase }); break;
         case 'return': this.addLog({ text: `${name(e.uid)} returns to HQ from Banishment.`, player: ownerOf(e.uid), phase }); break;

@@ -79,26 +79,38 @@ describe('assembly', () => {
 });
 
 describe('map & objectives', () => {
-  it('initial objectives are point-symmetric', () => {
-    const s = newMatch('sym');
-    const pos = s.objectives.map((o) => o.pos);
-    for (const o of s.objectives) {
-      expect(pos).toContain(mirrorK(o.pos));
-      const twin = s.objectives.find((x) => x.pos === mirrorK(o.pos))!;
-      expect(twin.typeId).toBe(o.typeId);
+  it('initial objective positions are point-symmetric and every type is unique', () => {
+    for (const seed of ['sym', 'sym2', 'sym3']) {
+      const s = newMatch(seed);
+      const pos = s.objectives.map((o) => o.pos);
+      for (const o of s.objectives) expect(pos).toContain(mirrorK(o.pos));
+      const types = s.objectives.map((o) => o.typeId);
+      expect(new Set(types).size).toBe(types.length);
     }
   });
-  it('even spawns mirror the previous spawn', () => {
+  it('even spawns mirror the previous position with a type not already on the board', () => {
     const s = ordersState('spawn');
     for (let i = 0; i < 6; i++) {
+      // Free up a type each round, as a won Objective would.
+      s.objectives = s.objectives.filter((o) => o.typeId === 'nexus' || o !== s.objectives.find((x) => x.typeId !== 'nexus'));
       const prev = s.lastSpawn;
       const r = spawnObjective(s, () => newId(s, 'o'))!;
+      expect(r).not.toBeNull();
+      const types = s.objectives.map((o) => o.typeId);
+      expect(new Set(types).size).toBe(types.length);
       if (s.spawnCount % 2 === 0) {
         expect(r.mirrored).toBe(true);
-        expect(r.obj.typeId).toBe(prev!.typeId);
         // nearest free hex to the mirror point (often exactly it)
         expect(distK(r.obj.pos, mirrorK(prev!.pos))).toBeLessThanOrEqual(1);
       }
+    }
+  });
+  it('never has two Objectives of the same type on the board during a match', () => {
+    for (const seed of ['uniq-a', 'uniq-b']) {
+      runMatch(seed, (_ev, st) => {
+        const types = st.objectives.map((o) => o.typeId);
+        expect(new Set(types).size).toBe(types.length);
+      });
     }
   });
 });

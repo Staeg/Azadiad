@@ -112,7 +112,6 @@ const tuningSchema = z.object({
   copiesPerCard: z.number().int().min(1),
   bloodthirstyXp: z.number().int(),
   mastermindXp: z.number().int(),
-  mirrorSpawnType: z.boolean(),
   arena: z.object({
     width: z.number(), height: z.number(), ticksPerSecond: z.number(), attackBase: z.number(),
     meleeReach: z.number(), reachPerRange: z.number(), moveSpeedBase: z.number(), moveSpeedPerDex: z.number(),

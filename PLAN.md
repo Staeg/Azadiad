@@ -25,7 +25,7 @@ These were decided with the designer before planning.
 | Edge-case wins | Zero Ascended Units at Culmination = automatic loss. Both sides wiped out, or both with zero Ascended → the player with more **total XP earned** wins; if XP is also tied → draw. |
 | Match length | A full match is always 13 Field phases. A **"Watch AI vs AI"** mode simulates both sides with the AI, fast-forwards to Culmination and plays it out on screen (for testing Culmination and balance). |
 | Your role | You'll mostly edit **data and tuning**, so every card, objective, map setting and balance number lives in data files, not code. |
-| Objective respawn | When any Objective's Contest is won, the Objective is removed and a new one spawns on a random unoccupied hex. **Every even-numbered spawn** goes on the unoccupied hex closest to the point-mirror of the previous spawn's location. |
+| Objective respawn | When any Objective's Contest is won, the Objective is removed and a new one spawns on a random unoccupied hex. **Every even-numbered spawn** goes on the unoccupied hex closest to the point-mirror of the previous spawn's location. **No two Objectives on the board ever share a type**, so each type has exactly one Contest per phase. |
 | Movement range | Movement range takes into account the player's own **Pre-Movement Spells** that change `DEX` (or the Unit's starting hex). The order UI, order validation and the AI all use the same projection. |
 | Spell timing | Spells in the same timing window resolve **simultaneously**. **Design principle:** no two Spells in the same window may interfere with each other's effects in an order-dependent way. Every card must keep to this (see §3.1). |
 | Arena size | **12 × 6**, so fast Units don't run far ahead of their side and die alone. |
@@ -145,9 +145,9 @@ Everything in this table is a number in `tuning.json` or a small, isolated rule,
 | Rule | Default |
 | :--- | :--- |
 | Map | Hex grid with **radius 5** (91 hexes). Pointy-top hexes, axial coordinates. HQs at the far left and far right corners. |
-| Objectives | **7 at the start:** the Nexus at the center, plus 3 point-symmetric pairs (each pair is the same type). |
-| Objective respawn | When an Objective is won it is removed (after all Contests that phase). Spawn #1, #3, #5… go on a random unoccupied hex (no Units, no Objective, not an HQ) with a type chosen by spawn weight. Spawn #2, #4, #6… go on the unoccupied hex closest to the mirror of the previous spawn, **with the same type**, so pairs stay fair (`tuning.mirrorSpawnType` turns this off). |
-| Ongoing benefits | They belong to the **Objective type**. A player holds one until the other player wins an Objective of the same type. |
+| Objectives | **7 at the start:** the Nexus at the center, plus 3 point-symmetric pairs of positions. Every Objective on the board is a different type. |
+| Objective respawn | When an Objective is won it is removed (after all Contests that phase). Spawn #1, #3, #5… go on a random unoccupied hex (no Units, no Objective, not an HQ) with a type chosen by spawn weight. Spawn #2, #4, #6… go on the unoccupied hex closest to the mirror of the previous spawn. Every spawn's type is drawn by weight from the types **not already on the board**, so a type is never duplicated (and its ongoing benefit is decided by a single Contest). |
+| Ongoing benefits | They belong to the **Objective type**. A player holds one until the other player wins that type's Objective. Because types are unique on the board, at most one Contest per phase can change a holder. |
 | Terrain | None (not in the design). The hex data model leaves room for it. |
 | Movement | Destination must be within *projected* `DEX` hex-distance of the *projected* origin, after your own Pre-Movement Spells (Haste, Blink, Recall). No path, no blocking (per decision). Stacking is unlimited. |
 | HQs | Enemies may enter an HQ. HQs have no special rules beyond being the deploy and return point. |
@@ -366,7 +366,7 @@ With `npm run dev`, editing any of these hot-reloads the game. The balance simul
 | Vengeance | When one of your Units is Banished | Each of your other Units on the Field gains 1 XP. |
 | Second Wind | The first time each of your Units becomes Exhausted | It immediately regains 1 die (Mental Battle only). |
 
-### Objectives pool (Nexus at the center plus 3 mirrored pairs at the start; respawns draw from the whole pool)
+### Objectives pool (Nexus at the center plus 3 mirrored position pairs at the start, all different types; respawns draw from the types not on the board)
 | Name | Stats → die | Threshold | Reward |
 | :--- | :--- | --: | :--- |
 | Training Grounds | `STR` → d4 | 6 | 4 XP |

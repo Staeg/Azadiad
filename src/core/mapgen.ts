@@ -9,7 +9,18 @@ export function hqs(radius: number): [HexKey, HexKey] {
 
 const spawnable = (): ObjectiveDef[] => Object.values(getData().objectives).filter((o) => !o.centralOnly && o.weight > 0);
 
-/** Initial board: central objective + point-symmetric pairs (same type per pair). */
+/**
+ * Objective types are unique on the board: a type's Contest (and its ongoing
+ * benefit) must never be decided twice in one phase. Picks a weighted type
+ * that isn't already present, or null if every type is in use.
+ */
+function freeType(rng: RngHolder, onBoard: ObjectiveState[]): ObjectiveDef | null {
+  const used = new Set(onBoard.map((o) => o.typeId));
+  const free = spawnable().filter((t) => !used.has(t.id));
+  return free.length ? weighted(rng, free, (o) => o.weight) : null;
+}
+
+/** Initial board: central objective + point-symmetric pairs of positions, every Objective a different type. */
 export function initialObjectives(rng: RngHolder, nextId: () => string): ObjectiveState[] {
   const { map } = getData();
   const [hq0, hq1] = hqs(map.radius);
@@ -21,18 +32,14 @@ export function initialObjectives(rng: RngHolder, nextId: () => string): Objecti
     distK(h, hq0) >= map.minHqDistance && distK(h, hq1) >= map.minHqDistance &&
     distK(h, mirrorK(h)) >= map.minObjectiveSpacing &&
     out.every((o) => distK(o.pos, h) >= map.minObjectiveSpacing && distK(o.pos, mirrorK(h)) >= map.minObjectiveSpacing);
-  // Prefer a varied set of types for the initial pairs.
-  const types = spawnable();
-  const used = new Set<string>();
   for (let i = 0; i < map.initialPairs; i++) {
     const cands = allHexes(map.radius).filter(ok);
     if (!cands.length) break;
     const h = pick(rng, cands);
-    const fresh = types.filter((t) => !used.has(t.id));
-    const t = weighted(rng, fresh.length ? fresh : types, (o) => o.weight);
-    used.add(t.id);
-    out.push({ oid: nextId(), typeId: t.id, pos: h });
-    out.push({ oid: nextId(), typeId: t.id, pos: mirrorK(h) });
+    for (const pos of [h, mirrorK(h)]) {
+      const t = freeType(rng, out);
+      if (t) out.push({ oid: nextId(), typeId: t.id, pos });
+    }
   }
   return out;
 }
@@ -46,24 +53,24 @@ export function unoccupied(s: GameState): HexKey[] {
 
 /**
  * Spawn a replacement objective (PLAN §1): odd spawns are random; even spawns go
- * to the unoccupied hex closest to the mirror of the previous spawn.
+ * to the unoccupied hex closest to the mirror of the previous spawn. The type is
+ * always one not already on the board.
  */
 export function spawnObjective(s: GameState, nextId: () => string): { obj: ObjectiveState; mirrored: boolean } | null {
   const free = unoccupied(s);
-  if (!free.length) return null;
+  const type = freeType(s.rng.map, s.objectives);
+  if (!free.length || !type) return null;
   s.spawnCount += 1;
   const even = s.spawnCount % 2 === 0 && s.lastSpawn;
   let pos: HexKey;
-  let typeId: string;
+  const typeId = type.id;
   if (even && s.lastSpawn) {
     const target = mirrorK(s.lastSpawn.pos);
     const best = Math.min(...free.map((h) => distK(h, target)));
     const closest = free.filter((h) => distK(h, target) === best).sort();
     pos = closest[int(s.rng.map, closest.length)];
-    typeId = getData().tuning.mirrorSpawnType ? s.lastSpawn.typeId : weighted(s.rng.map, spawnable(), (o) => o.weight).id;
   } else {
     pos = pick(s.rng.map, free);
-    typeId = weighted(s.rng.map, spawnable(), (o) => o.weight).id;
   }
   const obj = { oid: nextId(), typeId, pos };
   s.objectives.push(obj);
